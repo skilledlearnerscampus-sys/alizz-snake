@@ -1,119 +1,129 @@
-import pygame
-import random
-import time
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Car Eat Car</title>
+  <style>
+    body {
+      margin: 0;
+      background: black;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      margin: auto;
+      background: #333;
+    }
+  </style>
+</head>
+<body>
 
-# Initialize pygame
-pygame.init()
+<canvas id="gameCanvas" width="400" height="600"></canvas>
 
-# Screen dimensions
-WIDTH, HEIGHT = 600, 400
-screen = pygame.display.set_mode((WIDTH, HEIGHT))
-pygame.display.set_caption("Snake Game")
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
 
-# Colors
-WHITE = (255, 255, 255)
-BLACK = (0, 0, 0)
-RED = (255, 0, 0)
-GREEN = (0, 255, 0)
+// Player car
+let player = {
+  x: 180,
+  y: 500,
+  width: 40,
+  height: 70,
+  speed: 5
+};
 
-# Clock for controlling the speed
-clock = pygame.time.Clock()
-SNAKE_SPEED = 15
+// Enemy cars
+let enemies = [];
+let score = 0;
 
-# Snake and food settings
-snake_size = 20
-snake_pos = [[100, 50]]
-snake_direction = 'RIGHT'
-change_to = snake_direction
+// Controls
+let keys = {};
 
-food_pos = [random.randrange(1, WIDTH//snake_size) * snake_size,
-            random.randrange(1, HEIGHT//snake_size) * snake_size]
-food_spawn = True
-score = 0
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
 
-# Game Over function
-def game_over():
-    font = pygame.font.SysFont('times new roman', 50)
-    go_surface = font.render(f'Your Score: {score}', True, RED)
-    screen.blit(go_surface, (WIDTH//6, HEIGHT//3))
-    pygame.display.flip()
-    time.sleep(2)
-    pygame.quit()
-    quit()
+// Spawn enemies
+function spawnEnemy() {
+  let x = Math.random() * (canvas.width - 40);
+  enemies.push({ x: x, y: -80, width: 40, height: 70, speed: 3 });
+}
 
-# Main game loop
-running = True
-while running:
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT:
-            running = False
-        elif event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_UP:
-                change_to = 'UP'
-            elif event.key == pygame.K_DOWN:
-                change_to = 'DOWN'
-            elif event.key == pygame.K_LEFT:
-                change_to = 'LEFT'
-            elif event.key == pygame.K_RIGHT:
-                change_to = 'RIGHT'
+// Draw player
+function drawPlayer() {
+  ctx.fillStyle = "lime";
+  ctx.fillRect(player.x, player.y, player.width, player.height);
+}
 
-    # Validate direction (can't move in the opposite)
-    if change_to == 'UP' and snake_direction != 'DOWN':
-        snake_direction = 'UP'
-    if change_to == 'DOWN' and snake_direction != 'UP':
-        snake_direction = 'DOWN'
-    if change_to == 'LEFT' and snake_direction != 'RIGHT':
-        snake_direction = 'LEFT'
-    if change_to == 'RIGHT' and snake_direction != 'LEFT':
-        snake_direction = 'RIGHT'
+// Draw enemies
+function drawEnemies() {
+  ctx.fillStyle = "red";
+  enemies.forEach(e => {
+    ctx.fillRect(e.x, e.y, e.width, e.height);
+  });
+}
 
-    # Move the snake
-    if snake_direction == 'UP':
-        snake_pos[0][1] -= snake_size
-    if snake_direction == 'DOWN':
-        snake_pos[0][1] += snake_size
-    if snake_direction == 'LEFT':
-        snake_pos[0][0] -= snake_size
-    if snake_direction == 'RIGHT':
-        snake_pos[0][0] += snake_size
+// Move player
+function movePlayer() {
+  if (keys["ArrowLeft"] && player.x > 0) {
+    player.x -= player.speed;
+  }
+  if (keys["ArrowRight"] && player.x < canvas.width - player.width) {
+    player.x += player.speed;
+  }
+}
 
-    # Snake body growing mechanism
-    snake_pos.insert(0, list(snake_pos[0]))
-    if snake_pos[0] == food_pos:
-        score += 1
-        food_spawn = False
-    else:
-        snake_pos.pop()
+// Move enemies
+function moveEnemies() {
+  enemies.forEach(e => e.y += e.speed);
+}
 
-    # Spawn new food
-    if not food_spawn:
-        food_pos = [random.randrange(1, WIDTH//snake_size) * snake_size,
-                    random.randrange(1, HEIGHT//snake_size) * snake_size]
-    food_spawn = True
+// Collision detection
+function checkCollision(a, b) {
+  return (
+    a.x < b.x + b.width &&
+    a.x + a.width > b.x &&
+    a.y < b.y + b.height &&
+    a.y + a.height > b.y
+  );
+}
 
-    # Background
-    screen.fill(BLACK)
+// Game loop
+function update() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    # Draw snake
-    for pos in snake_pos:
-        pygame.draw.rect(screen, GREEN, pygame.Rect(pos[0], pos[1], snake_size, snake_size))
+  movePlayer();
+  moveEnemies();
 
-    # Draw food
-    pygame.draw.rect(screen, RED, pygame.Rect(food_pos[0], food_pos[1], snake_size, snake_size))
+  drawPlayer();
+  drawEnemies();
 
-    # Game Over conditions
-    if (snake_pos[0][0] < 0 or snake_pos[0][0] >= WIDTH or
-        snake_pos[0][1] < 0 or snake_pos[0][1] >= HEIGHT):
-        game_over()
+  // Check collisions
+  enemies.forEach((e, index) => {
+    if (checkCollision(player, e)) {
+      alert("Game Over! Score: " + score);
+      location.reload();
+    }
 
-    for block in snake_pos[1:]:
-        if snake_pos[0] == block:
-            game_over()
+    // Remove enemies off screen
+    if (e.y > canvas.height) {
+      enemies.splice(index, 1);
+      score++;
+    }
+  });
 
-    # Display score
-    font = pygame.font.SysFont('times new roman', 20)
-    score_surface = font.render(f'Score: {score}', True, WHITE)
-    screen.blit(score_surface, (10, 10))
+  // Draw score
+  ctx.fillStyle = "white";
+  ctx.font = "20px Arial";
+  ctx.fillText("Score: " + score, 10, 30);
 
-    pygame.display.update()
-    clock.tick(SNAKE_SPEED)
+  requestAnimationFrame(update);
+}
+
+// Spawn enemies every second
+setInterval(spawnEnemy, 1000);
+
+update();
+</script>
+
+</body>
+</html>
